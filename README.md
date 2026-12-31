@@ -6,30 +6,49 @@ The project is being developed incrementally, with small commits for each comple
 
 ## Current status
 
-The application currently contains the initial MVC scaffold generated with `dotnet new mvc`:
+The MVC application serves the Home and Privacy pages. The [data layer](Data/) uses EF Core and Npgsql to store people, patients, doctors, hospitals, departments, staff memberships and assignments in PostgreSQL.
 
-- Home and Privacy pages with a shared Razor layout.
-- Static assets, including Bootstrap, jQuery, and client-side validation libraries.
-- Default error handling and development launch profiles.
-
-Database integration, authentication, hospital staff panels, admission requests, offers, payments, appointment booking, and API endpoints are planned and are not implemented yet. The first version will let hospitals manage their published beds in our panel. Integration with existing hospital systems, including price updates through partner APIs where available, is a later roadmap item. Hospitals provide their own prices; platform-defined length-of-stay packages are out of scope. After approval, patients can choose full payment or a hospital-defined deposit.
+The first migration, `InitialCreate`, includes 11 application entities and six additional ASP.NET Core Identity tables. Registration, sign-in and hospital access policies are planned. The next data module covers rooms, beds, amenities and hospital pricing.
 
 ## Technology
 
-- .NET 10 and ASP.NET Core MVC
-- C# with nullable reference types enabled
-- Razor views, HTML, CSS, and JavaScript
-- Bootstrap
+- .NET 10, ASP.NET Core MVC and C# with nullable reference types enabled
+- EF Core 10, ASP.NET Core Identity, Npgsql and PostgreSQL
+- Razor views, HTML, CSS, JavaScript and Bootstrap
 
 ## Getting started
 
-Install the .NET 10 SDK, then run these commands from the project directory:
+Install the .NET 10 SDK and start a local PostgreSQL server. Run the following commands from the directory containing `HospitalApp.csproj`.
+
+### 1. Restore the project and check the EF Core tools
 
 ```sh
 dotnet restore
 dotnet build
+dotnet ef --version
+```
+
+If the EF CLI is missing, run `dotnet tool install --global dotnet-ef --version 10.0.16`. To align an existing global installation with the project, run `dotnet tool update --global dotnet-ef --version 10.0.16`.
+
+### 2. Configure the development database
+
+The application requires `ConnectionStrings:DefaultConnection` at startup. The project already has a User Secrets ID. Replace the example port and username with your local PostgreSQL settings. If your server requires a password, include it in the local secret.
+
+```sh
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=hospitalapp_dev;Username=your_local_user"
+```
+
+Use a dedicated development database. The PostgreSQL user needs permission to create the database or an existing database with permission to create tables in the `public` schema.
+
+### 3. Apply the migration and start the application
+
+```sh
+dotnet ef database update
+dotnet ef migrations list
 dotnet run --launch-profile http
 ```
+
+The repository includes `InitialCreate`. After the update, it should appear without a pending marker. In pgAdmin, refresh **Databases** on the configured host and port, then open **hospitalapp_dev → Schemas → public → Tables**. A fresh database contains 18 tables including `__EFMigrationsHistory`. Test data is planned.
 
 Open <http://localhost:5022> in your browser. Stop the application with `Ctrl+C`.
 
@@ -42,16 +61,16 @@ dotnet run --launch-profile https
 
 The HTTPS profile uses <https://localhost:7042>.
 
-No database or external service configuration is required at this stage.
-
 ## Planned development
 
 - [x] Initial MVC application and repository documentation
 - [x] Define initial requirements and roles
-- [ ] Review and commit the multi-hospital data model and development plan
-- [ ] Create entity models and EF Core configurations
-- [ ] Add a database with Entity Framework Core and migrations
-- [ ] Add registration, sign-in, hospital memberships, and scoped staff roles
+- [x] Document the multi-hospital data model and development plan
+- [x] Implement the core entities and their EF Core configurations
+- [x] Configure PostgreSQL and include the initial migration
+- [ ] Model accommodation, pricing, admission requests, offers, stays and payments
+- [ ] Add test data for two hospitals and verify database setup on a clean instance
+- [ ] Add registration, sign-in and access policies for hospital staff
 - [ ] Build hospital panels, catalogues, and bed availability management
 - [ ] Implement admission documents, approved offers, reservations, and payments
 - [ ] Implement schedules, appointment booking, and cancellation
@@ -59,9 +78,7 @@ No database or external service configuration is required at this stage.
 - [ ] Test key workflows, including conflicting appointment requests
 - [ ] Integrate a pilot hospital system to reduce duplicate staff work
 
-PostgreSQL is planned; database integration is not implemented yet. The design is under review before creating entity classes.
-
-Design documents (Bulgarian):
+## Design documents (Bulgarian)
 
 - [Project scope](docs/project-scope.md)
 - [Database design and diagrams](docs/database-design.md)
@@ -73,17 +90,20 @@ Design documents (Bulgarian):
 ## Project structure
 
 ```text
-Controllers/   MVC controllers
-Models/        Application models
-Views/         Razor views and shared layouts
-wwwroot/       Static files and bundled frontend libraries
-Properties/    Local development launch profiles
-Program.cs     Application setup and request pipeline
+Controllers/                   MVC controllers
+Data/ApplicationDbContext.cs   Identity and application database context
+Data/Models/                   Entity classes and Enums/ (HospitalApp.Models)
+Data/Configurations/           Fluent API mappings and constraints
+Data/Migrations/               EF Core migrations and model snapshot
+Views/                         Razor views and shared layouts
+wwwroot/                       Static files and bundled frontend libraries
+Properties/                    Local development launch profiles
+Program.cs                     Application setup and request pipeline
 ```
 
 ## Configuration
 
-Tracked `appsettings` files contain non-secret settings only. Keep future database passwords, API keys, and other credentials in .NET User Secrets for local development or environment variables for deployment.
+Tracked `appsettings` files contain non-secret settings only. Use .NET User Secrets for local credentials. For deployments, supply the connection string through configuration such as the `ConnectionStrings__DefaultConnection` environment variable.
 
 Build output and local development files are excluded by `.gitignore`.
 
